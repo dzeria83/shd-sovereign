@@ -1,0 +1,5 @@
+@shd action: hardware_test {
+    @shd port_out(0x3D4, 14)  // VGA კონტროლერზე წვდომა
+    @shd port_in(0x60)        // კლავიატურის ბოლო დაჭერილი ღილაკის წაკითხვა
+    @shd store(match_val)
+}

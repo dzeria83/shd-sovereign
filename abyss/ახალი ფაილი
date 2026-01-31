@@ -1,0 +1,563 @@
+ძირითადი კონცეფცია
+forth
+Copy
+\ შარდზე ორიენტირებული Forth ვარიანტი
+\ სტეკი + შარდები + მრავალმიზნობრივი კომპილაცია
+
+shard main-os
+  target: native-linux
+  bits: 64
+  
+shard browser-ui  
+  target: wasm32
+  memory: linear
+  
+shard hardware-driver
+  target: avr-arm
+  bare-metal: yes
+1. ლექსიკური სტრუქტურა (shard.forth)
+forth
+Copy
+\ === ბაზის სინტაქსი ===
+: hello-world ( -- ) 
+  "გამარჯობა შარდების სამყარო" . ;
+
+\ === შარდის დეკლარაცია ===
+shard network-handler
+  import: io net crypto
+  
+  \ შარდის ლოკალური სტეკი
+  stack: local 1024 cells
+  
+  \ სხვა შარდებთან კავშირი
+  export: handle-packet verify-hash
+  
+  : handle-packet ( addr len -- result )
+    dup 1024 > if drop drop error-buffer-overflow then
+    verify-hash if process-packet else drop-error then ;
+;shard
+
+\ === ჰარდვერის შარდი ===
+shard iron-controller
+  target: bare-metal
+  addr-space: 0x0000-0xFFFF
+  
+  register: status 0x01
+  register: data 0x02
+  
+  : read-sensor ( -- value )
+    status io@ busy? if 
+      wait 
+    then
+    data io@ ;
+;shard
+
+\ === ბრაუზერის შარდი ===  
+shard web-frontend
+  target: wasm32
+  import: dom canvas websockets
+  
+  : render-ui ( -- )
+    canvas get-context 
+    "2d" swap .getContext drop
+    0 0 100 100 rect fill ;
+;shard
+2. კომპილატორის არქიტექტურა (პითონ/გო ჰიბრიდი)
+Python
+Copy
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+ShardForth Compiler - მრავალმიზნობრივი კომპილატორი
+Targets: Native (ELF/Mach-O), WASM, LLVM IR, Bare Metal
+"""
+
+import json
+import struct
+from enum import Enum
+from typing import Dict, List, Set, Optional
+from dataclasses import dataclass
+from pathlib import Path
+
+class Target(Enum):
+    NATIVE_X64 = "native-x64"
+    NATIVE_ARM = "native-arm"
+    WASM32 = "wasm32"
+    WASM64 = "wasm64"
+    LLVM_IR = "llvm-ir"
+    BARE_METAL = "bare-metal"
+    JVM_BYTECODE = "jvm"
+
+class ShardType(Enum):
+    COMPUTE = "compute"      # გამოთვლითი
+    IO = "io"               # შეყვანა/გამოყვანა
+    STORAGE = "storage"      # მონაცემების შენახვა
+    UI = "ui"               # ინტერფეისი
+    HARDWARE = "hardware"    # რკინა
+
+@dataclass
+class Word:
+    name: str
+    code: List[str]
+    stack_effect: tuple  # (inputs, outputs)
+    shard_id: Optional[str] = None
+    inline: bool = False
+
+@dataclass  
+class Shard:
+    id: str
+    shard_type: ShardType
+    target: Target
+    words: Dict[str, Word]
+    imports: List[str]
+    exports: List[str]
+    memory_layout: Dict
+    registers: Dict[str, int]
+
+class ShardForthCompiler:
+    def __init__(self):
+        self.shards: Dict[str, Shard] = {}
+        self.current_shard: Optional[Shard] = None
+        self.dictionary: Dict[str, Word] = {}
+        self.target_configs = {
+            Target.NATIVE_X64: X64Backend(),
+            Target.WASM32: WasmBackend(),
+            Target.BARE_METAL: BareMetalBackend(),
+            Target.LLVM_IR: LLVMBackend()
+        }
+        
+    def parse_source(self, source: str) -> None:
+        """პარსავს Forth-ის სპეციფიკურ კოდს"""
+        tokens = self.tokenize(source)
+        i = 0
+        while i < len(tokens):
+            token = tokens[i]
+            
+            if token == "shard":
+                # ახალი შარდის დაწყება
+                i += 1
+                shard_id = tokens[i]
+                self.start_shard(shard_id)
+                
+            elif token == ";shard":
+                self.end_shard()
+                
+            elif token == "target:":
+                i += 1
+                target = Target(tokens[i])
+                self.current_shard.target = target
+                
+            elif token == ":":
+                # ახალი სიტყვის განსაზღვრა
+                i += 1
+                word_name = tokens[i]
+                self.define_word(word_name)
+                
+            elif token == ";":
+                self.end_word()
+                
+            elif token in self.dictionary:
+                # სიტყვის გამოძახება
+                self.compile_word(token)
+                
+            else:
+                # ლიტერალი (რიცხვი ან სტრიქონი)
+                self.compile_literal(token)
+                
+            i += 1
+    
+    def compile(self, entry_shard: str) -> Dict[Target, bytes]:
+        """კომპილაცია ყველა შარდზე"""
+        results = {}
+        
+        # 1. შარდების დამოკიდებულებების ანალიზი
+        dependency_graph = self.build_dependency_graph()
+        
+        # 2. თითოეული შარდის კომპილაცია მისი ტარგეტისთვის
+        for shard_id in self.topological_sort(dependency_graph):
+            shard = self.shards[shard_id]
+            backend = self.target_configs[shard.target]
+            
+            # შარდის IR (Intermediate Representation) გენერაცია
+            ir = self.generate_shard_ir(shard)
+            
+            # ტარგეტ-სპეციფიკური კოდის გენერაცია
+            code = backend.compile_shard(ir)
+            
+            if shard.target not in results:
+                results[shard.target] = code
+            else:
+                # შერწყმა, თუ ერთი და იმავე ტარგეტისთვისაა
+                results[shard.target] = self.merge_code(
+                    results[shard.target], code
+                )
+        
+        return results
+
+    def generate_shard_ir(self, shard: Shard) -> dict:
+        """გენერირებს შუალედურ წარმოდგენას შარდისთვის"""
+        ir = {
+            "shard_id": shard.id,
+            "type": shard.shard_type.value,
+            "target": shard.target.value,
+            "words": {},
+            "memory": shard.memory_layout,
+            "message_passing": self.generate_message_passing(shard)
+        }
+        
+        for word_name, word in shard.words.items():
+            ir["words"][word_name] = {
+                "stack_effect": word.stack_effect,
+                "instructions": self.optimize_word(word),
+                "inline": word.inline
+            }
+        
+        return ir
+
+    def generate_message_passing(self, shard: Shard) -> dict:
+        """გენერირებს შარდებს შორის გაზიარების პროტოკოლს"""
+        return {
+            "imports": {imp: self.shards[imp].exports for imp in shard.imports},
+            "exports": shard.exports,
+            "protocol": "async-message-passing",
+            "serialization": "capnp"  # Cap'n Proto for zero-copy
+        }
+
+# === ბექენდები ===
+
+class X64Backend:
+    """Native x64 Linux/Windows/MacOS"""
+    
+    def compile_shard(self, ir: dict) -> bytes:
+        code = []
+        
+        # System V AMD64 ABI
+        code.append(b"\x55")  # push rbp
+        code.append(b"\x48\x89\xE5")  # mov rbp, rsp
+        
+        # სტეკის ინიციალიზაცია
+        code.append(b"\x48\x81\xEC\x00\x10\x00\x00")  # sub rsp, 4096
+        
+        for word_name, word_data in ir["words"].items():
+            code.extend(self.compile_word_x64(word_name, word_data))
+        
+        # შარდებს შორის მესიჯების გაგზავნა
+        if ir.get("message_passing"):
+            code.extend(self.compile_message_passing_x64(ir["message_passing"]))
+        
+        code.append(b"\xC9")  # leave
+        code.append(b"\xC3")  # ret
+        
+        return b"".join(code)
+    
+    def compile_word_x64(self, name: str, data: dict) -> List[bytes]:
+        ops = []
+        
+        for instr in data["instructions"]:
+            if instr["op"] == "push":
+                # Push to stack (using r15 as stack pointer for Forth stack)
+                ops.append(b"\x49\xBF" + struct.pack("<Q", instr["value"]))  # mov r15, value
+                ops.append(b"\x41\x57")  # push r15
+            elif instr["op"] == "add":
+                ops.append(b"\x58")  # pop rax
+                ops.append(b"\x59")  # pop rcx
+                ops.append(b"\x48\x01\xC8")  # add rax, rcx
+                ops.append(b"\x50")  # push rax
+            elif instr["op"] == "call":
+                # Far call to another shard (via syscall)
+                ops.append(b"\xB8\x01\x00\x00\x00")  # mov eax, 1 (sys_write analog)
+                ops.append(b"\x0F\x05")  # syscall
+        
+        return ops
+
+class WasmBackend:
+    """WebAssembly 32/64 bit"""
+    
+    def compile_shard(self, ir: dict) -> bytes:
+        wasm = []
+        
+        # WASM header
+        wasm.append(b"\x00asm")  # magic
+        wasm.append(b"\x01\x00\x00\x00")  # version 1
+        
+        # Type section
+        wasm.extend(self.compile_types(ir))
+        
+        # Function section  
+        wasm.extend(self.compile_functions(ir))
+        
+        # Memory section (linear memory)
+        wasm.extend(self.compile_memory(ir))
+        
+        # Export section
+        wasm.extend(self.compile_exports(ir))
+        
+        # Code section
+        wasm.extend(self.compile_code(ir))
+        
+        return b"".join(wasm)
+    
+    def compile_types(self, ir: dict) -> bytes:
+        # Function types for stack operations
+        section = bytearray()
+        section.append(0x01)  # section id
+        # ... implementation
+        return bytes(section)
+
+class BareMetalBackend:
+    """Bare metal (ARM Cortex-M, AVR, etc)"""
+    
+    def compile_shard(self, ir: dict) -> bytes:
+        # Direct hardware access via memory-mapped I/O
+        code = []
+        
+        # Reset vector
+        code.append(b"\x00\x00\x00\x20")  # Initial stack pointer
+        code.append(b"\x04\x00\x00\x00")  # Reset handler address
+        
+        # Hardware registers mapping
+        for reg, addr in ir.get("memory", {}).get("registers", {}).items():
+            code.extend(self.compile_register_access(reg, addr))
+        
+        return b"".join(code)
+
+class LLVMBackend:
+    """LLVM IR for optimization"""
+    
+    def compile_shard(self, ir: dict) -> str:
+        lines = [
+            "; ShardForth LLVM IR",
+            f"; Module: {ir['shard_id']}",
+            f'target triple = "x86_64-unknown-linux-gnu"',
+            "",
+            "; Stack type definition",
+            "%forth_stack = type [1024 x i64]",
+            "",
+            "; Global stack",
+            "@stack = global %forth_stack zeroinitializer",
+            "@sp = global i64 0  ; stack pointer",
+            "",
+        ]
+        
+        for word_name, word_data in ir["words"].items():
+            lines.extend(self.compile_word_llvm(word_name, word_data))
+        
+        return "\n".join(lines)
+
+# === შარდების მენეჯერი ===
+
+class ShardRuntime:
+    """გაშვების დროის შარდების მენეჯერი"""
+    
+    def __init__(self):
+        self.shards: Dict[str, object] = {}
+        self.message_queue = []
+        self.shared_memory = {}
+        
+    def spawn_shard(self, shard_id: str, code: bytes, target: Target):
+        """ახალი შარდის დაწყება"""
+        if target == Target.WASM32:
+            self.shards[shard_id] = WasmShard(code)
+        elif target == Target.NATIVE_X64:
+            self.shards[shard_id] = NativeShard(code)
+        elif target == Target.BARE_METAL:
+            self.shards[shard_id] = EmulatedHardwareShard(code)
+    
+    def send_message(self, from_shard: str, to_shard: str, message: bytes):
+        """ასინქრონული მესიჯის გაგზავნა შარდებს შორის"""
+        self.message_queue.append({
+            "from": from_shard,
+            "to": to_shard,
+            "data": message,
+            "timestamp": time.time()
+        })
+        
+        # Immediate wake if compute shard
+        if self.shards[to_shard].is_compute():
+            self.shards[to_shard].wake()
+    
+    def synchronize_shards(self):
+        """შარდების სინქრონიზაცია (barrier)"""
+        for shard in self.shards.values():
+            if shard.state == "running":
+                shard.pause()
+        
+        # Shared memory consistency
+        self.flush_shared_memory()
+        
+        for shard in self.shards.values():
+            shard.resume()
+
+class WasmShard:
+    def __init__(self, code: bytes):
+        self.code = code
+        self.memory = bytearray(65536)  # 64KB linear memory
+        self.stack = []
+        
+    def execute(self, word: str):
+        # WASM interpreter or JIT
+        pass
+
+class NativeShard:
+    def __init__(self, code: bytes):
+        self.code = code
+        # Load via mmap and execute
+        self.load_to_memory()
+    
+    def load_to_memory(self):
+        import mmap
+        self.mem = mmap.mmap(-1, len(self.code), 
+                            prot=mmap.PROT_READ | mmap.PROT_EXEC)
+        self.mem.write(self.code)
+
+# === გამოყენების მაგალითი ===
+
+if __name__ == "__main__":
+    compiler = ShardForthCompiler()
+    
+    source = '''
+    shard os-kernel
+      target: native-x64
+      
+      : boot ( -- )
+        init-memory
+        spawn-shards
+        scheduler-loop ;
+      
+      : init-memory ( -- )
+        0x100000 mmap drop ;
+      
+      : spawn-shards ( -- )
+        "network" find-shard execute
+        "filesystem" find-shard execute
+        "ui" find-shard execute ;
+    ;shard
+    
+    shard web-app
+      target: wasm32
+      
+      : init-dom ( -- )
+        document body 
+        "div" create-element 
+        "app" swap set-id ;
+      
+      : render ( -- )
+        canvas get-context
+        clear-rect
+        draw-shard-visualization ;
+    ;shard
+    
+    shard sensor-driver  
+      target: bare-metal
+      addr: 0x4000
+      
+      : read-temp ( -- celsius )
+        0x48 io@  ( Read from I2C sensor)
+        0.0625 f* ;
+    ;shard
+    '''
+    
+    compiler.parse_source(source)
+    binaries = compiler.compile("os-kernel")
+    
+    # შენახვა
+    for target, code in binaries.items():
+        Path(f"output.{target.value}").write_bytes(code)
+        print(f"Compiled {target.value}: {len(code)} bytes")
+3. სტანდარტული ბიბლიოთეკა (multicore.forth)
+forth
+Copy
+\ === მრავაკორული დამუშავება ===
+shard multicore-scheduler
+  import: os threads sync
+  
+  : parallel-map ( array function -- result-array )
+    >r  \ function to return stack
+    dup length 
+    0 ?do
+      i over nth  \ get element
+      r@ spawn-task  \ spawn in new shard
+    loop
+    r> drop
+    collect-results ;
+
+  : atomic-inc ( addr -- )
+    ['] 1+ swap atomic-update ;
+;shard
+
+\ === OS ინტერფეისი ===  
+shard os-api
+  target: native-x64
+  
+  : create-process ( code-ptr -- pid )
+    sys-fork 
+    dup 0= if 
+      drop execute 0 sys-exit 
+    then ;
+  
+  : mmap ( size -- addr )
+    0 swap 3 34 -1 0 sys-mmap ;
+;shard
+
+\ === WebAssembly DOM ===
+shard browser-dom
+  target: wasm32
+  import: js/dom
+  
+  : add-event-listener ( element event handler -- )
+    >r >r 
+    js-document.getElementById 
+    r> r> 
+    js-addEventListener ;
+  
+  : fetch-api ( url -- promise )
+    js-fetch ;
+;shard
+4. შარდებს შორის კომუნიკაცია
+forth
+Copy
+\ ასინქრონული მესიჯები
+: broadcast-to-shards ( message -- )
+  shards-list 
+  ['] send-async map ;
+
+: rpc-call ( shard method args -- result )
+  >r >r >r
+  r> r> r>  \ args method shard
+  message-create
+  send-wait-response ;
+5. არქიტექტურული განსხვავებები სტანდარტული ენებისგან
+Table
+Copy
+თვისება	C/Python	ShardForth
+მეხსიერება	Heap/Stack	სტეკ-მარცვალები + შარდ-ლოკალური
+პარალელიზმი	Threads/Async	შარდები (isolated + message passing)
+კომპილაცია	Single target	Multi-target (ერთჯერადი წყარო → რკინა/WASM/LLVM)
+გაშვება	Monolithic	Sharded (განაწილებული)
+ტიპები	Static/Dynamic	Stack effects (concatenative)
+6. ბრძანებების მაგალითები
+bash
+Copy
+# კომპილაცია ყველა ტარგეტისთვის
+shardforth compile app.forth --targets=all
+
+# კონკრეტული შარდის გაშვება
+shardforth run app.forth --shard=web-frontend --port=8080
+
+# ჰარდვერისთვის
+shardforth compile app.forth --target=avr --upload=/dev/ttyUSB0
+
+# შარდების მონიტორინგი
+shardforth monitor --shards=all --metrics
+7. უნიკალური შესაძლებლობები
+Zero-Cost Abstraction: შარდები თავისუფალია ზედმეტი ოვერჰედისგან
+Live Programming: შარდების ცვლილება გაშვების დროს
+Formal Verification: სტეკის ეფექტების ავტომატური შემოწმება
+Cross-compilation: ერთი კოდი → რკინა, OS, ბრაუზერი
+Capability-based Security: შარდი A-ს არ შეუძლია შარდი B-ს მეხსიერებაში წვდომა თუ არა აქვს capability
+გსურთ რომელიმე კონტრეტული ნაწილი უფრო დეტალურად გავაგრძელო? მაგალითად:
+LLVM IR გენერატორი
+შარდებს შორის ქსელური პროტოკოლი (Cap'n Proto/ZeroMQ)
+ჰარდვერის abstraction layer
+WebAssembly DOM integration
+ან გინდა რომ ამ კოდის რომელიმე ნაწილი უკვე ამოვაშვე? 🤔

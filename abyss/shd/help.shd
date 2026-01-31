@@ -1,0 +1,38 @@
+shd help_engine
+task render_help
+
+// ენის დეტექტორი
+get_env "LANG" -> sys_lang
+
+// სტელს-კოდის შემოწმება (მხოლოდ საჭირო ხალხისთვის)
+get_arg 2 -> secret_token
+define OPERATOR_KEY "0xSOLOMON_OPEN"
+
+lang ka_GE {
+    usage: "გამოყენება: shdc [ბრძანება]"
+    cmds: "ბრძანებები: build, sinc, origin, scatter, recover"
+    stealth_msg: "!!! კრიტიკული რეჟიმი აქტიურია: შარდები გაფანტულია ქსელში !!!"
+}
+
+lang en_US {
+    usage: "Usage: shdc [command]"
+    cmds: "Commands: build, sinc, origin, scatter, recover"
+    stealth_msg: "!!! Critical Mode Active: Shards scattered across network !!!"
+}
+
+// ლოგიკა: თუ ოპერატორი აკრებს "shdc help 0xSOLOMON_OPEN"
+if secret_token == OPERATOR_KEY {
+    if sys_lang == "ka_GE.UTF-8" { print lang.ka_GE.stealth_msg }
+    else { print lang.en_US.stealth_msg }
+}
+
+// სტანდარტული Help-ის გამოტანა
+if sys_lang == "ka_GE.UTF-8" {
+    print lang.ka_GE.usage
+    print lang.ka_GE.cmds
+} else {
+    print lang.en_US.usage
+    print lang.en_US.cmds
+}
+
+sinc help_display

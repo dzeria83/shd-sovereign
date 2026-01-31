@@ -1,0 +1,5 @@
+@shd tool: compiler_ext {
+    @shd define_rule: "no_unprotected_memory"
+    @shd apply_to: all_shards
+}
+

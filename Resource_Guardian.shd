@@ -1,0 +1,19 @@
+// Sovereign Sentinel - L1 Resource Guardian
+@address 0x5000 // სისტემური მონიტორინგის მისამართი
+@state 0x00    // საწყისი მდგომარეობა: IDLE
+
+[NEURON_LOAD_WATCHER]
+TRIGGER: Pulse > 0.1ns
+ACTION: 
+    IF RAM_USAGE > 90% {
+        PULSE 0x0001 -> 0xFF // კრიტიკული სიგნალი
+        REJECT_EXTERNAL_PULSES
+    }
+    
+[NEURON_RECOVERY]
+TRIGGER: 0x0001 == 0xFF
+ACTION:
+    LOG "⚠️ Resource Limit! Throttling active."
+    WAIT 500ms
+    RESET 0x0001 -> 0x00
+    

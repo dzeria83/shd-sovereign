@@ -1,0 +1,4 @@
+// SHD Genesis
+neuron Core {
+    pulse 0x1050;
+}

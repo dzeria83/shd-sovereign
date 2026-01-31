@@ -1,0 +1,8 @@
+// abyss/core/main.shd
+init.shd    | L0 | BOOT_SYSTEM
+infra.shd   | L0 | SECURITY_INFRA
+auth.shd    | L1 | AUTHENTICATION
+pay.shd     | L1 | PAYMENTS
+db.shd      | L3 | SQL_DATABASE
+ui.shd      | L2 | FRONTEND
+storage.shd | L3 | SQL_DATABASE

@@ -1,0 +1,17 @@
+@shd neuron: pulse_check {
+    target: 0x1050
+    condition: 0xFF
+    action: fire(0x1100)
+}
+
+@shd neuron: static_gate {
+    target: 0x1080
+    condition: 0x01
+    action: hold
+}
+
+@shd neuron: bridge_node {
+    target: 0x10A0
+    condition: 0xAA
+    action: forward(0x1200)
+}

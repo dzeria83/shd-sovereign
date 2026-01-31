@@ -1,0 +1,10 @@
+// Ball A Logic
+neuron Ball_A_X { pulse 0x400; } // X Coordinate
+neuron Ball_A_Y { pulse 0x300; } // Y Coordinate
+neuron Ball_A_VX { pulse 0x002; } // Velocity X
+
+// Ball B Logic
+neuron Ball_B_X { pulse 0x100; }
+neuron Ball_B_Y { pulse 0x200; }
+neuron Ball_B_VX { pulse 0x005; }
+

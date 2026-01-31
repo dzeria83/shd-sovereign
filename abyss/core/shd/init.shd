@@ -1,0 +1,11 @@
+(shd=init.shd)
+(level=L0)
+
+# შარდების სიცოცხლის ციკლი
+SET SHARD_TIMING = 60        # 60 წამი როტაციისთვის
+SET REPLACEMENT = IMMEDIATE  # მკვდარი შარდის მყისიერი შეცვლა
+SET RISK_METRIC = ECC_VERIFY # ვალიდაცია Reed-Solomon-ით
+
+# ოპკოდების გააქტიურება
+OP_START [target: L3_SHARD_MANAGER]
+OP_START [target: L0_ECC_PROTECTOR]

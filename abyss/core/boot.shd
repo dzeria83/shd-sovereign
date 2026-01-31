@@ -1,0 +1,8 @@
+@shd action: boot_entry {
+    @shd port_out(0x3D4, 14)  // ვიდეო კარტის ინიციალიზაცია
+    @shd print("SHD OS: Initializing...")
+    
+    // Magic bytes for MBR (Master Boot Record)
+    @shd raw_emit(0x55)
+    @shd raw_emit(0xAA)
+}

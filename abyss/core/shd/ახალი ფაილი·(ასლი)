@@ -1,0 +1,30 @@
+@shd main
+@auth expert
+
+system:
+  power   -> L0
+  logger  -> L1
+  panel   -> L2
+
+rules:
+  syntax!
+  ecc rs
+
+
+
+
+@shd domain
+
+storage:
+  write
+  read
+
+
+
+
+@shd agent
+
+ai:
+  detect
+  scatter?
+

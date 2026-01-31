@@ -1,0 +1,7 @@
+; Blueprint for Hardware
+section .text
+    global _start
+_start:
+    ; აქ კომპილატორი ჩასვამს რკინის მიერ მოთხოვნილ "შეთავაზებას"
+    {{GEN_CODE}}
+    

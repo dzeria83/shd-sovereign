@@ -1,0 +1,28 @@
+// ფენა 0: პირდაპირ რკინაზე
+context firmware {
+    memory_layout: @ordered,
+    safety: @manual,
+    heap: false,
+
+    object BootBlock {
+        address: 0x7C00,
+        size: 512,
+        
+        on_load() {
+            asm_volatile("cli"); // რკინაზე პირდაპირი წვდომა
+        }
+    }
+}
+
+// ფენა 3: გრაფიკული გარემო
+context gpu_runtime {
+    memory_layout: @optimized,
+    safety: @sandboxed,
+    heap: true,
+
+    object DisplayBuffer {
+        width: 1920,
+        height: 1080,
+        format: @rgba8
+    }
+}

@@ -1,0 +1,10 @@
+# რკინის მოთხოვნები (Hardware Contracts)
+@HW_MAP:
+  PAGE_SIZE: 4096
+  ISA: x86_64
+  REGISTERS: [rax, rdi, rsi, rdx]
+  
+@COMPILER_OFFER:
+  ALIGNMENT: $HW_MAP.PAGE_SIZE
+  ENTRY: $HW_MAP.BASE + 0x78
+  

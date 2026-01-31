@@ -1,0 +1,4 @@
+@shd action: main_shd_entry {
+    @shd print("SHD: System Online")
+    @shd exit(0)
+}

@@ -1,0 +1,7 @@
+object Player {
+    pos: {0.0, 0.0, 0.0},
+    vel: {5.0, 2.0, 0.0},
+    radius: 1.0,
+    sec_level: 150
+}
+

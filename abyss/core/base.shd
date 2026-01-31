@@ -1,0 +1,11 @@
+// ეს არის სისტემის "დნმ"
+shard core {
+    // კავშირები - ბილდერი ამას თავად წაიკითხავს
+    link "abyss/shd/logic.shd"
+    link "projects/bench_trade.shd"
+
+    mode iron {
+        target: "goldmont_plus" // ბილდერმა უკვე იცის ეს
+        align: 16
+    }
+}

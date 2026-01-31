@@ -1,0 +1,7 @@
+# Hardware Rules for Shard
+$ARCH = "x86_64"
+$PAGE_ALIGN = 0x1000
+$ENTRY_POINT = 0x400000 + $HEADER_SIZE
+$SYSCALL_EXIT = 60
+$SYSCALL_WRITE = 1
+

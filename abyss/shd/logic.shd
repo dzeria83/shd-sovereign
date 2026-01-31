@@ -1,0 +1,11 @@
+shard kernel_logic {
+    strategy goldmont {
+        set alignment: 16
+        set memory_limit: 4096 // MB
+    }
+
+    define core_init() {
+        iron_probe()
+        check_memory()
+    }
+}

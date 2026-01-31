@@ -1,0 +1,11 @@
+(shd=auth.shd)
+(shd=abyss.io)
+(shdra=expert)
+
+[დანიშნულება: SYSTEM_AUTH]
+    level: L1
+    method: KEY_VERIFY
+    required_level: ROOT
+
+[დასასრული]
+

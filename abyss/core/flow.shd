@@ -1,0 +1,13 @@
+@shd action: main_shd_entry {
+    @shd store(10)
+    @shd store(10)
+    @shd if_eq(match_found)  // თუ 10 == 10, გადავა match_found-ზე
+    
+    @shd print("No match")
+    @shd exit(1)
+
+    @shd label: match_found {
+        @shd print("Logic Secure: Values Match")
+        @shd exit(0)
+    }
+}

@@ -1,0 +1,12 @@
+// ვიზუალური ნეირონები (ფერების მისამართები)
+neuron Pixel_R { pulse 0xFF00; }
+neuron Pixel_G { pulse 0x00FF; }
+neuron Pixel_B { pulse 0xFFFF; }
+
+// ლოგიკური პულსაცია
+neuron Render_Cycle {
+    pulse 0xAABBCC; // Frame Start
+    pulse 0x112233; // Logic Process
+    pulse 0xEEFF00; // Display Sync
+}
+

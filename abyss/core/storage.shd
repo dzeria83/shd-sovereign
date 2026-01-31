@@ -1,0 +1,8 @@
+(shd=storage.shd)
+(level=L3)
+
+[SHARD_CONFIG]
+    max_shards: 255
+    path: "./shards/"
+    redundancy: 2  # მონაცემების დუბლირება ECC-სთვის
+    

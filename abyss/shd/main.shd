@@ -1,0 +1,22 @@
+const std = @import("std");
+
+pub const ShdMode = enum {
+    iron,
+    os,
+    agent,
+    fin,
+    graphics,
+    aero,
+    web,
+};
+
+pub fn parseHeader(first_line: []const u8) !ShdMode {
+    if (std.mem.startsWith(u8, first_line, "shd=iron")) return .iron;
+    if (std.mem.startsWith(u8, first_line, "shd=os")) return .os;
+    if (std.mem.startsWith(u8, first_line, "shd=agent")) return .agent;
+    if (std.mem.startsWith(u8, first_line, "shd=fin")) return .fin;
+    if (std.mem.startsWith(u8, first_line, "shd=graphics")) return .graphics;
+    if (std.mem.startsWith(u8, first_line, "shd=aero")) return .aero;
+    if (std.mem.startsWith(u8, first_line, "shd=web")) return .web;
+    return error.InvalidShdMode;
+}

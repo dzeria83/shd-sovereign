@@ -1,0 +1,12 @@
+project: "shd_core"
+level: 0.01          // L0: Primordial
+author: "x@parrot"
+
+[use]
+vault: active
+flow: synapse
+
+[build]
+mode: "aggressive"
+output: "main_bin"
+

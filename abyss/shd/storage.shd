@@ -1,0 +1,20 @@
+(shd=storage.shd)
+(shdra=expert)
+
+[დანიშნულება: USER_TABLE]
+    level: L3
+    schema: { id: int, name: string, balance: float }
+    logic: {
+        insert (1, "Abyss_User", 1000.0)
+        select where id=1
+    }
+
+[დანიშნულება: PAYMENT_LOGS]
+    level: L3
+    schema: { tx_id: hex, amount: float, status: string }
+    logic: {
+        insert (0xDEADBEEF, 50.5, "completed")
+    }
+
+[დასასრული]
+

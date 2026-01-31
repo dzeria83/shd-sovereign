@@ -1,0 +1,18 @@
+section .text
+    global _start
+
+_start:
+    ; სისტემური გამოძახება: write(1, "SHD OS Active\n", 14)
+    mov rax, 1          ; syscall: write
+    mov rdi, 1          ; file descriptor: stdout
+    mov rsi, msg        ; buffer address
+    mov rdx, 14         ; length
+    syscall
+
+    ; სისტემური გამოძახება: exit(0)
+    mov rax, 60         ; syscall: exit
+    xor rdi, rdi        ; status: 0
+    syscall
+
+section .data
+    msg db "SHD OS Active", 10

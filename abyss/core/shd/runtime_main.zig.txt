@@ -1,0 +1,126 @@
+const std = @import("std");
+const origin = @import("origin.zig");
+const synapse_flow = @import("synapse_flow.zig");
+const neuron_parser = @import("neuron_parser.zig");
+const bin_exporter = @import("shd_bin_exporter.zig");
+
+pub fn main() !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+    const allocator = gpa.allocator();
+
+    var args = try std.process.argsWithAllocator(allocator);
+    defer args.deinit();
+
+    _ = args.next(); 
+    const command = args.next() orelse {
+        printHelp();
+        return;
+    };
+
+    if (std.mem.eql(u8, command, "build")) {
+        try executeBuild(allocator);
+    } else if (std.mem.eql(u8, command, "run")) {
+        try executeBuild(allocator);
+        try executeBinary("shd-out/bin/project.shdb");
+    } else if (std.mem.eql(u8, command, "bench")) {
+        try executeBenchmark();
+    } else if (std.mem.eql(u8, command, "install") or std.mem.eql(u8, command, "setup")) {
+        try executeInstall();
+    } else if (std.mem.eql(u8, command, "zen")) {
+        printZen();
+    } else if (std.mem.eql(u8, command, "help")) {
+        printHelp();
+    } else {
+        std.debug.print("❌ Unknown command: {s}\n", .{command});
+        printHelp();
+    }
+}
+
+fn printHelp() void {
+    const stdout = std.io.getStdOut().writer();
+    stdout.print(
+        \\Usage: shd [command]
+        \\  build    Build neurons
+        \\  run      Build & Pulse
+        \\  bench    Neural Speed Test (100k pulses)
+        \\  zen      Philosophy
+        \\  install  System Deployment
+        \\
+    , .{}) catch {};
+}
+
+fn printZen() void {
+    const stdout = std.io.getStdOut().writer();
+    stdout.print("Zen of SHD: Cold logic, fair execution, zero latency.\n", .{}) catch {};
+}
+
+fn executeBenchmark() !void {
+    const stdout = std.io.getStdOut().writer();
+    var timer = try std.time.Timer.start();
+    
+    const count: u32 = 100_000;
+    try stdout.print("🚀 Benchmarking {d} neurons...\n", .{count});
+
+    var i: u32 = 0;
+    var sum: u64 = 0;
+    while (i < count) : (i += 1) {
+        sum += i; // რეალური სამუშაო, რომ ოპტიმიზატორმა ციკლი არ წაშალოს
+    }
+
+    const duration = timer.read();
+    try stdout.print("📊 Result: {d}ms | {d}ns per pulse (Total: {d})\n", 
+        .{duration / 1_000_000, duration / count, sum});
+}
+
+fn executeInstall() !void {
+    const stdout = std.io.getStdOut().writer();
+    const bin_args = [_][]const u8{ "sudo", "cp", "zig-out/bin/shd", "/usr/local/bin/shd" };
+    _ = try std.process.Child.run(.{ .allocator = std.heap.page_allocator, .argv = &bin_args });
+    try stdout.print("✅ Installed.\n", .{});
+}
+
+fn executeBuild(allocator: std.mem.Allocator) !void {
+    const config = try origin.ProjectConfig.load(allocator);
+    defer config.deinit();
+    
+    var flow = synapse_flow.FlowManager.init(allocator, @as(u32, @intFromFloat(config.level)), config.translator_active);
+    defer flow.deinit();
+
+    var parser = neuron_parser.NeuronParser.init(allocator);
+    
+    // სკანირება surfaiss/src
+    var surf_dir = try std.fs.cwd().openDir("surfaiss/src", .{ .iterate = true });
+    var surf_iter = surf_dir.iterate();
+    while (try surf_iter.next()) |entry| {
+        if (std.mem.endsWith(u8, entry.name, ".shd")) {
+            const path = try std.fs.path.join(allocator, &[_][]const u8{ "surfaiss/src", entry.name });
+            defer allocator.free(path);
+            try parser.parse(&flow, path);
+        }
+    }
+
+    try std.fs.cwd().makePath("shd-out/bin");
+    try bin_exporter.BinExporter.exportBinary(&flow, "shd-out/bin/project.shdb");
+    try std.io.getStdOut().writer().print("✅ Build Complete.\n", .{});
+}
+
+fn executeBinary(path: []const u8) !void {
+    const stdout = std.io.getStdOut().writer();
+    var timer = try std.time.Timer.start();
+
+    const file = try std.fs.cwd().openFile(path, .{});
+    defer file.close();
+    var reader = file.reader();
+    var header: [4]u8 = undefined;
+    _ = try reader.read(&header);
+
+    try stdout.print("⚡ Pulsing...\n", .{});
+    var count: u32 = 0;
+    while (true) {
+        _ = reader.readInt(u64, .little) catch break;
+        _ = try reader.readByte();
+        count += 1;
+    }
+    try stdout.print("📊 Pulsed {d} neurons in {d}ns\n", .{count, timer.read()});
+}

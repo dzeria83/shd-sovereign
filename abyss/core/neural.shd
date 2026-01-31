@@ -1,0 +1,5 @@
+@shd action: node_alpha {
+    @shd link: node_beta    // ქმნის დინამიურ სინაფსს
+    @shd store(100)
+    @shd fire: node_beta    // გადასცემს იმპულსს
+}

@@ -1,0 +1,28 @@
+.global _start
+.text
+_start:
+    mov $2, %rax
+    lea proc_stat(%rip), %rdi
+    xor %rsi, %rsi
+    syscall
+    push %rax
+    mov %rax, %rdi
+    xor %rax, %rax
+    lea stat_buf(%rip), %rsi
+    mov $512, %rdx
+    syscall
+    pop %rdi
+    mov $3, %rax
+    syscall
+    mov $1, %rax
+    mov $1, %rdi
+    lea stat_buf(%rip), %rsi
+    mov $512, %rdx
+    syscall
+    mov $60, %rax
+    xor %rdi, %rdi
+    syscall
+.data
+proc_stat: .ascii "/proc/stat\0"
+.align 16
+stat_buf: .fill 512, 1, 0

@@ -1,0 +1,14 @@
+(shd=pay.shd)
+(level=L1)
+
+# გადახდის სტრუქტურა
+[TRANSACTION]
+    from: "user_84"
+    to: "user_183"
+    amount: 100.50
+    asset: "SHD"
+
+[VALIDATION]
+    require_auth: true
+    min_confirmations: 1
+    

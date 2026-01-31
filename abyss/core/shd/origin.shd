@@ -1,0 +1,17 @@
+// SHD პროექტის დნმ
+project: "neuro_link"
+level: 0.01
+author: "x@parrot"
+
+[use]
+vault: active
+flow: synapse
+
+[grid]
+start: 0x1000
+size: 64kb
+cell_size: 8
+
+[build]
+mode: "aggressive"
+output: "main_shd"

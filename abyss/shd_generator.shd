@@ -1,0 +1,14 @@
+shd generator_native
+task build_compiler
+
+origin authorize
+    pass [P1] [P2] [P3]
+
+load abyss/core/base.shd
+load abyss/packages/solomon.shd
+
+//    
+target: 0x1200
+output bin/shdc
+sinc build
+
